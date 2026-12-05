@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>段階0：GAS疎通確認</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><h1>段階0：GitHub Pages ⇔ GAS 疎通確認</h1></header>
+  <main>
+    <p>LINEなしで、PagesからGASへのGET/POSTとレスポンスの読み取りができるかを確認します。</p>
+    <div class="buttons">
+      <button id="btn-get" type="button">① GET テスト</button>
+      <button id="btn-post" type="button">② POST テスト（text/plain）</button>
+      <button id="btn-bad" type="button" class="secondary">③ 不正リクエストのテスト</button>
+    </div>
+    <pre id="out" class="card"></pre>
+  </main>
+  <script src="config.js"></script>
+  <script src="ping.js"></script>
+</body>
+</html>

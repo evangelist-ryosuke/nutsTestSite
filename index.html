@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' https://static.line-scdn.net; connect-src 'self' https://*.line.me https://*.line-scdn.net https://script.google.com https://script.googleusercontent.com; img-src 'self' https: data:; style-src 'self'; frame-src https://*.line.me; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>ご注文</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>ご注文</h1>
+    <span id="member-name"></span>
+  </header>
+
+  <main>
+    <section id="view-loading">
+      <p class="center">読み込み中…</p>
+    </section>
+
+    <section id="view-error" hidden>
+      <p id="error-msg" class="msg-error"></p>
+      <button id="btn-reload" type="button">再読み込み</button>
+    </section>
+
+    <section id="view-register" hidden>
+      <h2>はじめにお客様登録をお願いします</h2>
+      <form id="register-form" novalidate>
+        <label>お名前 <span class="req">必須</span><input id="reg-name" maxlength="50" autocomplete="name" required></label>
+        <label>店舗・会社名<input id="reg-shop" maxlength="100" autocomplete="organization"></label>
+        <label>電話番号 <span class="req">必須</span><input id="reg-phone" type="tel" maxlength="20" autocomplete="tel" required></label>
+        <label>メールアドレス <span class="req">必須</span><input id="reg-email" type="email" maxlength="254" autocomplete="email" required></label>
+        <label>住所 <span class="req">必須</span><input id="reg-address" maxlength="200" autocomplete="street-address" required></label>
+        <p id="register-msg" class="msg-error"></p>
+        <button id="btn-register" type="submit">登録する</button>
+      </form>
+    </section>
+
+    <section id="view-pending" hidden>
+      <h2>ご登録ありがとうございます</h2>
+      <p>現在、登録内容を確認しています。承認が完了するとご注文いただけます。</p>
+    </section>
+
+    <section id="view-shop" hidden>
+      <div id="product-list"></div>
+    </section>
+
+    <section id="view-confirm" hidden>
+      <h2>ご注文内容の確認</h2>
+      <div id="confirm-list"></div>
+      <p class="total">合計 <strong id="confirm-total"></strong></p>
+      <p class="note">※金額は注文確定時にサーバー側で再計算されます</p>
+      <p id="confirm-msg" class="msg-error"></p>
+      <div class="buttons">
+        <button id="btn-back" type="button" class="secondary">戻って数量を変更</button>
+        <button id="btn-order" type="button">注文を確定する</button>
+      </div>
+    </section>
+
+    <section id="view-done" hidden>
+      <h2>ご注文を受け付けました</h2>
+      <p>注文番号：<strong id="done-order-id"></strong></p>
+      <p>合計：<strong id="done-total"></strong></p>
+      <p>確認メールをお送りします。</p>
+      <button id="btn-continue" type="button">続けて注文する</button>
+    </section>
+  </main>
+
+  <footer id="cart-bar" hidden>
+    <span id="cart-summary"></span>
+    <button id="btn-to-confirm" type="button">注文内容を確認</button>
+  </footer>
+
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
