@@ -7,7 +7,7 @@
         content="default-src 'self'; script-src 'self' https://static.line-scdn.net; connect-src 'self' https://*.line.me https://*.line-scdn.net https://script.google.com https://script.googleusercontent.com; img-src 'self' https: data:; style-src 'self'; frame-src https://*.line.me; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>ご注文</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261209">
 </head>
 <body>
   <header>
@@ -44,7 +44,20 @@
     </section>
 
     <section id="view-shop" hidden>
+      <div class="change-box">
+        <p><b>ご登録内容（住所・連絡先など）を変更したい場合</b><br>下のボタンから公式LINEにご連絡ください。担当者が変更します。</p>
+        <button id="btn-change-liff" type="button" class="secondary">方法1：自動で送信する</button>
+        <a id="link-change-oa" class="btn-link" href="#">方法2：トークを開いて送信する</a>
+        <p class="note">検証用に2つの方法を並べています</p>
+        <p id="change-msg" class="msg-info"></p>
+      </div>
       <div id="product-list"></div>
+    </section>
+
+    <section id="view-timeout" hidden>
+      <h2>接続が終了しました</h2>
+      <p>無操作の状態が続いたため、接続を終了しました。お手数ですが、公式LINEのメニューからもう一度この画面を開いてください。</p>
+      <button id="btn-close" type="button">閉じる</button>
     </section>
 
     <section id="view-confirm" hidden>
@@ -74,7 +87,7 @@
   </footer>
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=20261209"></script>
+  <script src="app.js?v=20261209"></script>
 </body>
 </html>
