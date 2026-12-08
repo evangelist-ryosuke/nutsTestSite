@@ -4,7 +4,8 @@
   const CFG = window.APP_CONFIG || {};
   const SESSION_KEY = 'nuts_session';
   const RELOGIN_FLAG = 'nuts_relogin_tried';
-  const VIEWS = ['loading', 'error', 'register', 'pending', 'shop', 'confirm', 'done'];
+  const VIEWS = ['loading', 'error', 'register', 'pending', 'shop', 'confirm', 'done', 'timeout'];
+  const CHANGE_KEYWORD = '登録情報変更'; // GAS側の CHANGE_KEYWORD と同じ文字列にする
 
   const state = { products: [], cart: new Map(), requestId: null, sending: false, view: 'loading' };
   const $ = (id) => document.getElementById(id);
@@ -62,36 +63,47 @@
   function loadSession() {
     try {
       const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
-      if (s && s.token && Date.parse(s.expiresAt) > Date.now() + 60 * 1000) return s;
+      if (s && s.token && Date.parse(s.expiresAt) > Date.now()) return s;
     } catch (e) { /* noop */ }
     sessionStorage.removeItem(SESSION_KEY);
     return null;
   }
 
-  /** LIFFのIDトークンでログインし直す。activeならセッションを返す */
-  async function relogin() {
-    const r = await api('login', { idToken: liff.getIDToken() });
-    if (r.success && r.state === 'active') {
-      saveSession(r);
-      return loadSession();
-    }
-    handleAuth(r);
-    return null;
+  /** 有効期限（2時間）切れ：自動で再ログインせず、LINEから開き直してもらう */
+  function timeout() {
+    sessionStorage.removeItem(SESSION_KEY);
+    show('timeout');
   }
+  const sessionExpired = () => !loadSession();
 
-  /** セッション付きAPI。期限切れなら自動で再ログインして1回だけ再試行 */
+  /** セッション付きAPI。期限切れなら接続終了画面へ */
   async function sessionApi(action, payload) {
-    let s = loadSession() || (await relogin());
-    if (!s) return null;
-    let r = await api(action, Object.assign({ sessionToken: s.token }, payload));
+    const s = loadSession();
+    if (!s) { timeout(); return null; }
+    const r = await api(action, Object.assign({ sessionToken: s.token }, payload));
     if (!r.success && (r.error === 'SESSION_EXPIRED' || r.error === 'SESSION_INVALID')) {
-      sessionStorage.removeItem(SESSION_KEY);
-      s = await relogin();
-      if (!s) return null;
-      r = await api(action, Object.assign({ sessionToken: s.token }, payload));
+      timeout();
+      return null;
     }
     return r;
   }
+
+  // 期限切れ後に商品一覧・確認画面で何か操作したら、その操作は止めて接続終了画面へ
+  document.addEventListener('click', (ev) => {
+    if (state.view !== 'shop' && state.view !== 'confirm') return;
+    if (!ev.target.closest('button, a, input')) return;
+    if (sessionExpired()) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      timeout();
+    }
+  }, true);
+  document.addEventListener('change', (ev) => {
+    if ((state.view === 'shop' || state.view === 'confirm') && sessionExpired()) {
+      ev.stopImmediatePropagation();
+      timeout();
+    }
+  }, true);
 
   // ---------------------------------------------------------------
   // 認証
@@ -119,8 +131,15 @@
 
   async function main() {
     try {
-      if (!CFG.GAS_URL || !CFG.LIFF_ID || CFG.GAS_URL.includes('XXXX')) throw new Error('config.js が未設定です');
-      await liff.init({ liffId: CFG.LIFF_ID });
+      if (!CFG.GAS_URL || CFG.GAS_URL.includes('XXXX')) throw new Error('config.js の GAS_URL が未設定です');
+      if (!/^\d{10}-[A-Za-z0-9]+$/.test(CFG.LIFF_ID || '') || CFG.LIFF_ID.startsWith('0000000000')) {
+        throw new Error('config.js の LIFF_ID が未設定か形式が違います（例：1234567890-AbCdEfGh）');
+      }
+      try {
+        await liff.init({ liffId: CFG.LIFF_ID });
+      } catch (e) {
+        throw new Error('LIFFの初期化に失敗（' + e.message + '）。LIFF ID・チャネル種別（LINEログイン）を確認してください');
+      }
       if (!liff.isLoggedIn()) { liff.login(); return; }
       if (!liff.getIDToken()) throw new Error('IDトークンを取得できません（LIFFのscopeにopenidが必要）');
 
@@ -299,6 +318,37 @@
   });
 
   $('btn-reload').addEventListener('click', () => location.reload());
+
+  // ---------------------------------------------------------------
+  // 登録情報変更（検証用に2つの方法）
+  // ---------------------------------------------------------------
+  // 方法1：LIFFから利用者の発言として送信（LINEアプリ内・公式LINEのトークから開いた場合のみ）
+  $('btn-change-liff').addEventListener('click', async () => {
+    const msg = $('change-msg');
+    msg.textContent = '';
+    try {
+      if (!liff.isInClient()) throw new Error('LINEアプリの中で開いたときだけ使えます');
+      await liff.sendMessages([{ type: 'text', text: CHANGE_KEYWORD }]);
+      msg.textContent = '公式LINEに「' + CHANGE_KEYWORD + '」を送信しました。トークに届く案内をご確認ください。';
+      setTimeout(() => liff.closeWindow(), 1500);
+    } catch (e) {
+      msg.textContent = '自動で送信できませんでした（' + (e.message || e) + '）。方法2をお試しください。';
+    }
+  });
+
+  // 方法2：公式LINEのトークを、文字が入った状態で開く（利用者が送信ボタンを押す）
+  (() => {
+    const link = $('link-change-oa');
+    if (/^@[A-Za-z0-9._-]+$/.test(CFG.OA_BASIC_ID || '') && !CFG.OA_BASIC_ID.startsWith('@xxxx')) {
+      link.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(CFG.OA_BASIC_ID) + '/?' + encodeURIComponent(CHANGE_KEYWORD);
+    } else {
+      link.hidden = true; // config.js 未設定時は出さない
+    }
+  })();
+
+  $('btn-close').addEventListener('click', () => {
+    try { liff.closeWindow(); } catch (e) { /* 外部ブラウザでは閉じられない */ }
+  });
 
   main();
 })();
