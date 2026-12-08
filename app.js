@@ -9,6 +9,28 @@
 
   const state = { products: [], cart: new Map(), requestId: null, sending: false, view: 'loading' };
   const $ = (id) => document.getElementById(id);
+  const missing = [];
+  /** 要素が見つからなくても処理を止めない（index.html と app.js の版ずれ対策） */
+  function on(id, type, fn) {
+    const node = $(id);
+    if (node) node.addEventListener(type, fn);
+    else missing.push(id);
+  }
+
+  // 読み込み中のまま止まらないように：予期しないエラーと時間切れを画面に出す
+  let stage = 'スクリプト読み込み';
+  function fatal(msg) {
+    const box = $('error-msg');
+    if (!box) { document.body.textContent = msg; return; }
+    box.textContent = msg;
+    VIEWS.forEach((v) => { const n = $('view-' + v); if (n) n.hidden = v !== 'error'; });
+  }
+  window.addEventListener('error', (e) => fatal('エラーが発生しました（' + stage + '）：' + (e.message || e)));
+  window.addEventListener('unhandledrejection', (e) => fatal('エラーが発生しました（' + stage + '）：' + ((e.reason && e.reason.message) || e.reason)));
+  setTimeout(() => {
+    const l = $('view-loading');
+    if (l && !l.hidden) fatal('読み込みに時間がかかっています（止まっている段階：' + stage + '）。通信環境を確認し、公式LINEから開き直してください。');
+  }, 20000);
   const yen = (n) => '¥' + Number(n).toLocaleString('ja-JP');
 
   const ERR = {
@@ -29,7 +51,7 @@
   // ---------------------------------------------------------------
   function show(name) {
     state.view = name;
-    VIEWS.forEach((v) => { $('view-' + v).hidden = v !== name; });
+    VIEWS.forEach((v) => { const n = $('view-' + v); if (n) n.hidden = v !== name; });
     updateCartBar();
   }
   function showError(msg) {
@@ -131,11 +153,16 @@
 
   async function main() {
     try {
+      if (missing.length) {
+        throw new Error('画面ファイルが古い可能性があります（見つからない部品：' + missing.join(', ') + '）。index.html を最新にしてください');
+      }
+      stage = '設定の確認';
       if (!CFG.GAS_URL || CFG.GAS_URL.includes('XXXX')) throw new Error('config.js の GAS_URL が未設定です');
       if (!/^\d{10}-[A-Za-z0-9]+$/.test(CFG.LIFF_ID || '') || CFG.LIFF_ID.startsWith('0000000000')) {
         throw new Error('config.js の LIFF_ID が未設定か形式が違います（例：1234567890-AbCdEfGh）');
       }
       try {
+        stage = 'LIFFの初期化';
         await liff.init({ liffId: CFG.LIFF_ID });
       } catch (e) {
         throw new Error('LIFFの初期化に失敗（' + e.message + '）。LIFF ID・チャネル種別（LINEログイン）を確認してください');
@@ -151,6 +178,7 @@
         renderProducts(r.products);
         return show('shop');
       }
+      stage = 'GASでログイン確認';
       handleAuth(await api('login', { idToken: liff.getIDToken() }));
     } catch (e) {
       console.error(e);
@@ -161,7 +189,7 @@
   // ---------------------------------------------------------------
   // 会員登録
   // ---------------------------------------------------------------
-  $('register-form').addEventListener('submit', async (ev) => {
+  on('register-form', 'submit', async (ev) => {
     ev.preventDefault();
     const btn = $('btn-register');
     btn.disabled = true;
@@ -261,7 +289,7 @@
     return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
   }
 
-  $('btn-to-confirm').addEventListener('click', () => {
+  on('btn-to-confirm', 'click', () => {
     const lines = cartLines();
     const list = $('confirm-list');
     list.replaceChildren();
@@ -276,9 +304,9 @@
     show('confirm');
   });
 
-  $('btn-back').addEventListener('click', () => show('shop'));
+  on('btn-back', 'click', () => show('shop'));
 
-  $('btn-order').addEventListener('click', async () => {
+  on('btn-order', 'click', async () => {
     if (state.sending) return;
     state.sending = true;
     const btn = $('btn-order');
@@ -304,7 +332,7 @@
     }
   });
 
-  $('btn-continue').addEventListener('click', async () => {
+  on('btn-continue', 'click', async () => {
     show('loading');
     try {
       const r = await sessionApi('getProducts', {});
@@ -317,13 +345,13 @@
     }
   });
 
-  $('btn-reload').addEventListener('click', () => location.reload());
+  on('btn-reload', 'click', () => location.reload());
 
   // ---------------------------------------------------------------
   // 登録情報変更（検証用に2つの方法）
   // ---------------------------------------------------------------
   // 方法1：LIFFから利用者の発言として送信（LINEアプリ内・公式LINEのトークから開いた場合のみ）
-  $('btn-change-liff').addEventListener('click', async () => {
+  on('btn-change-liff', 'click', async () => {
     const msg = $('change-msg');
     msg.textContent = '';
     try {
@@ -339,6 +367,7 @@
   // 方法2：公式LINEのトークを、文字が入った状態で開く（利用者が送信ボタンを押す）
   (() => {
     const link = $('link-change-oa');
+    if (!link) { missing.push('link-change-oa'); return; }
     if (/^@[A-Za-z0-9._-]+$/.test(CFG.OA_BASIC_ID || '') && !CFG.OA_BASIC_ID.startsWith('@xxxx')) {
       link.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(CFG.OA_BASIC_ID) + '/?' + encodeURIComponent(CHANGE_KEYWORD);
     } else {
@@ -346,7 +375,7 @@
     }
   })();
 
-  $('btn-close').addEventListener('click', () => {
+  on('btn-close', 'click', () => {
     try { liff.closeWindow(); } catch (e) { /* 外部ブラウザでは閉じられない */ }
   });
 
